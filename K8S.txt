@@ -1,0 +1,221 @@
+Q1. Kubernetes: Run Apache Pod
+
+1.Create and run an Apache Pod.
+->kubectl run apache-pod --image=httpd --port=80
+
+2.Verify the Pod
+->kubectl get pods
+
+3.Describe the Pod
+->kubectl describe pod apache-pod
+
+Q2. Kubernetes: Apache Deployment
+
+1.Create the Deployment
+->kubectl create deployment apache-deployment --image=httpd
+
+2.Verify the Deployment
+->kubectl get deployments
+
+3.Verify the Pods
+->kubectl get pods
+
+Q3. Kubernetes: Increase and Decrease Replicas
+
+1.Increase replicas to 4
+->kubectl scale deployment apache-deployment --replicas=4
+
+2.Verify ReplicaSet and Pods
+->kubectl get rs
+->kubectl get pods
+
+3.Decrease replicas to 2
+->kubectl scale deployment apache-deployment --replicas=2
+
+4.Verify again
+->kubectl get rs
+->kubectl get pods
+
+Q4. Kubernetes: Use YAML File
+
+1.Write the YAML file
+->vim apache-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: apache-deployment
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: apache
+  template:
+    metadata:
+      labels:
+        app: apache
+    spec:
+      containers:
+      - name: apache-container
+        image: httpd
+        ports:
+        - containerPort: 80
+
+2.Apply the YAML file
+->kubectl apply -f apache-deployment.yaml
+
+if error then:
+->kubectl delete deployment apache-deployment
+and re Apply yaml file.
+
+3.Verify resources
+->kubectl get deployments
+->kubectl get rs
+->kubectl get pods
+
+Q5. Kubernetes: ClusterIP Service
+
+1.Write a YAML file
+->vim apache-clusterip.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: apache-clusterip
+spec:
+  selector:
+    app: apache-deployment   # Match the label of your Deployment
+  ports:
+  - protocol: TCP
+    port: 80        # Service port
+    targetPort: 80  # Container port
+  type: ClusterIP
+
+2.Apply the Service
+->kubectl apply -f apache-clusterip.yaml
+
+3.Verify the Service
+->kubectl get svc
+
+4.Test Service Access Inside the Cluster
+->kubectl run test-pod --rm -it --image=busybox -- /bin/sh
+->wget -qO- apache-clusterip:80
+
+Q6. Kubernetes: NodePort Service
+
+1.Create the NodePort Service YAML
+->vim apache-nodeport.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: apache-nodeport
+spec:
+  selector:
+    app: apache-deployment   # Must match your Deployment's label
+  ports:
+  - protocol: TCP
+    port: 80        # Service port
+    targetPort: 80  # Container port
+    nodePort: 30080 # Optional: specify a NodePort (range 30000–32767)
+  type: NodePort
+
+2.Apply the Service
+->kubectl apply -f apache-nodeport.yaml
+
+3.Verify the Service
+->kubectl get svc
+
+4.Access Apache from Browser
+->http://clusterip:port
+
+Q7. Kubernetes: LoadBalancer Service
+
+1.Create the LoadBalancer Service YAML
+->vim apache-loadbalancer.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: apache-loadbalancer
+spec:
+  selector:
+    app: apache-deployment   # Must match your Deployment's label
+  ports:
+  - protocol: TCP
+    port: 80        # Service port
+    targetPort: 80  # Container port
+  type: LoadBalancer
+
+2.Apply the Service
+->kubectl apply -f apache-loadbalancer.yaml
+
+3.Verify the Service
+->kubectl get svc
+
+4.Access Apache on browser
+->http://loadbalancerip:80
+
+Q8. Kubernetes: Flask Application Deployment
+
+1.Create Flask App
+->vim app.py
+from flask import Flask
+app = Flask(__name__)
+
+@app.route('/')
+def home():
+    return "PRN: 123456789 | Name: John Doe"
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000)
+
+2.Create Dockerfile
+->vim Dockerfile
+FROM python:3.9-slim
+WORKDIR /app
+COPY app.py /app
+RUN pip install flask
+CMD ["python", "app.py"]
+
+3.Build Docker Image
+->docker build -t flask-app:1.0 .
+->docker images
+
+4.Create Kubernetes Deployment
+->vim flask-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flask-deployment
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: flask
+  template:
+    metadata:
+      labels:
+        app: flask
+    spec:
+      containers:
+      - name: flask-container
+        image: flask-app:1.0
+        ports:
+        - containerPort: 5000
+
+5.Create Service to Expose App
+->vim flask-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: flask-service
+spec:
+  selector:
+    app: flask
+  ports:
+  - protocol: TCP
+    port: 5000
+    targetPort: 5000
+    nodePort: 30050
+  type: NodePort
+
+6.Access Flask App Browser
+->http://<node-ip>:30050
+
